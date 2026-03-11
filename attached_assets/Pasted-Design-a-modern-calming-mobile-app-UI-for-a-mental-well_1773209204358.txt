@@ -1,0 +1,77 @@
+Design a modern, calming mobile app UI for a mental wellness application called “StressBuddy.” The app helps users reduce stress through guided breathing exercises, relaxing sounds, mini-games, and mindfulness activities that help lower cortisol and calm the mind.
+
+The design should feel peaceful, minimal, and emotionally comforting, using soft gradients, smooth rounded components, and modern typography. The color palette should include white, soft greens, calming blues, and subtle pastel tones to create a relaxing experience.
+
+Create a complete mobile app UI flow including the following screens:
+
+1. Login / Sign-in Screen
+
+Simple welcoming screen
+
+Google Sign-in button
+
+Calm illustration related to breathing or relaxation
+
+2. Onboarding Screens
+
+Screen asking for sleep time and wake-up time
+
+Screen asking after how many minutes the app should remind the user to relax (e.g., 40 minutes)
+
+Friendly UI with sliders or time pickers
+
+3. Home Screen
+
+Greeting message like “How are you feeling today?”
+
+Cards for activities such as:
+
+Deep Breathing
+
+Calming Breathing Techniques
+
+Relaxing Music
+
+Mind Calming Exercises
+
+Mini Stress Relief Games
+
+Daily progress indicator
+
+Soft animations and rounded cards
+
+4. Exercise Screen
+
+Guided breathing animation (expanding circle)
+
+Timer for inhale and exhale
+
+Calm gradient background
+
+Progress bar showing session completion
+
+5. Streak Screen
+
+Shows daily streak count
+
+Users gain 1 streak if they complete 4–5 breathing exercises daily
+
+Beautiful streak visualization (fire icon, progress calendar, streak counter)
+
+6. Profile Screen
+
+User profile information
+
+Sleep & wake schedule
+
+Notification settings
+
+Statistics like total sessions completed and streaks
+
+7. Notification Permission Screen
+
+Friendly explanation: “Allow StressBuddy to remind you to relax.”
+
+Enable notifications button
+
+Design style: modern iOS-style UI, glassmorphism or soft neumorphism elements, calming wellness aesthetic, clean layout, smooth icons, professional mobile app design, highly polished product design, Dribbble-level UI quality.
