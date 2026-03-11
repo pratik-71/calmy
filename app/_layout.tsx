@@ -37,6 +37,10 @@ function RootLayoutNav() {
         name="games"
         options={{ animation: "slide_from_bottom", presentation: "fullScreenModal" }}
       />
+      <Stack.Screen
+        name="paywall"
+        options={{ animation: "slide_from_bottom", presentation: "fullScreenModal" }}
+      />
     </Stack>
   );
 }

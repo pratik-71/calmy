@@ -16,6 +16,7 @@ interface SessionRecord {
 interface AppState {
   userName: string;
   isOnboarded: boolean | null;
+  isPremium: boolean;
   sleepHour: number;
   sleepMinute: number;
   wakeHour: number;
@@ -42,8 +43,10 @@ interface AppContextType extends AppState {
   }) => void;
   updateSettings: (settings: Partial<AppState>) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
+  setPremium: (val: boolean) => void;
   recordSession: (type: string, duration: number) => void;
   resetOnboarding: () => void;
+  logout: () => void;
 }
 
 const STORAGE_KEY = "@stressbuddy_data";
@@ -51,6 +54,7 @@ const STORAGE_KEY = "@stressbuddy_data";
 const defaultState: AppState = {
   userName: "Friend",
   isOnboarded: null,
+  isPremium: false,
   sleepHour: 22,
   sleepMinute: 30,
   wakeHour: 7,
@@ -149,12 +153,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const setPremium = (val: boolean) => {
+    setState((prev) => {
+      const next = { ...prev, isPremium: val };
+      saveData(next);
+      return next;
+    });
+  };
+
   const recordSession = (type: string, duration: number) => {
     setState((prev) => {
       const today = getTodayString();
       const newTodaySessions = prev.todaySessions + 1;
       const newTotalSessions = prev.totalSessions + 1;
-
       const newRecord: SessionRecord = { date: today, type, duration };
       const newHistory = [newRecord, ...prev.sessionHistory].slice(0, 200);
 
@@ -166,7 +177,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
         const yesterdayStr = yesterday.toISOString().split("T")[0];
-
         if (prev.lastStreakDate === yesterdayStr || prev.lastStreakDate === null) {
           newStreak = prev.currentStreak + 1;
         } else if (prev.lastStreakDate !== today) {
@@ -198,6 +208,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const logout = async () => {
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEY);
+    } catch {}
+    setState({ ...defaultState, isOnboarded: false });
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -206,8 +223,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         completeOnboarding,
         updateSettings,
         setNotificationsEnabled,
+        setPremium,
         recordSession,
         resetOnboarding,
+        logout,
       }}
     >
       {children}
