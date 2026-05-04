@@ -1,17 +1,22 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef, useEffect } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   Platform,
+  Animated,
+  Pressable,
+  Image,
+  Dimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
 
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
 function getCalendarData(sessionHistory: Array<{ date: string }>) {
@@ -54,377 +59,432 @@ function getCalendarData(sessionHistory: Array<{ date: string }>) {
   return weeks;
 }
 
-function FlameIcon({ size = 60, color = "#F5A23A" }: { size?: number; color?: string }) {
+function StatTile({ label, value, icon, color }: { label: string; value: string | number; icon: any; color: string }) {
   return (
-    <View style={{ alignItems: "center", justifyContent: "center" }}>
-      <Ionicons name="flame" size={size} color={color} />
+    <View style={styles.statTile}>
+      <View style={[styles.statIconBg, { backgroundColor: color + "15" }]}>
+        <Ionicons name={icon} size={18} color={color} />
+      </View>
+      <View>
+        <Text style={styles.statValue}>{value}</Text>
+        <Text style={styles.statLabel}>{label}</Text>
+      </View>
     </View>
   );
 }
 
 export default function StreaksScreen() {
   const insets = useSafeAreaInsets();
-  const { currentStreak, longestStreak, totalSessions, todaySessions, sessionHistory } =
-    useApp();
+  const { currentStreak, longestStreak, totalSessions, todaySessions, sessionHistory } = useApp();
+  
+  const calendarWeeks = useMemo(() => getCalendarData(sessionHistory), [sessionHistory]);
+  
+  const flameAnim = useRef(new Animated.Value(1)).current;
+  const scoreAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
 
-  const calendarWeeks = useMemo(
-    () => getCalendarData(sessionHistory),
-    [sessionHistory]
-  );
-
-  const streakStatus =
-    todaySessions >= 4
-      ? "done"
-      : todaySessions > 0
-      ? "progress"
-      : "notStarted";
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(scoreAnim, {
+        toValue: currentStreak,
+        duration: 1500,
+        useNativeDriver: false,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        tension: 20,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(flameAnim, { toValue: 1.1, duration: 1000, useNativeDriver: true }),
+          Animated.timing(flameAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
+        ])
+      )
+    ]).start();
+  }, [currentStreak]);
 
   return (
     <View style={styles.container}>
+      <LinearGradient
+        colors={['#0A1210', '#1A332C', '#F5A23A']}
+        style={StyleSheet.absoluteFill}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 2 }}
+      />
+      
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Platform.OS === "web" ? 67 : insets.top + 16,
-            paddingBottom: Platform.OS === "web" ? 34 + 84 : 100,
-          },
-        ]}
+        style={styles.scroll}
+        contentContainerStyle={{ paddingTop: insets.top + 10 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.screenTitle}>Your Streaks</Text>
-
-        <View style={styles.heroStreak}>
-          <LinearGradient
-            colors={["#FFF5E8", "#FFEDD0"]}
-            style={styles.heroGradient}
-          >
-            <View style={styles.flameArea}>
-              <FlameIcon
-                size={80}
-                color={currentStreak > 0 ? "#F5A23A" : "#DDDDDD"}
-              />
-              {currentStreak > 0 && (
-                <View style={styles.sparkles}>
-                  <Ionicons name="sparkles" size={16} color="#F5D080" style={styles.sparkle1} />
-                  <Ionicons name="sparkles" size={12} color="#F5A23A" style={styles.sparkle2} />
-                </View>
-              )}
+        <View style={styles.header}>
+          <View style={styles.headerTop}>
+            <View>
+              <Text style={styles.headerTitle}>Consistency</Text>
+              <Text style={styles.headerSub}>Your mindfulness journey</Text>
             </View>
-            <Text style={styles.streakNumber}>{currentStreak}</Text>
-            <Text style={styles.streakLabel}>day streak</Text>
-            <View
-              style={[
-                styles.statusBadge,
-                streakStatus === "done" && styles.statusBadgeDone,
-                streakStatus === "progress" && styles.statusBadgeProgress,
-              ]}
+            <Image source={require("@/assets/logo.png")} style={styles.brandLogo} />
+          </View>
+
+          <View style={styles.sleekHero}>
+            <LinearGradient
+               colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.02)']}
+               style={styles.heroGlass}
             >
-              {streakStatus === "done" && (
-                <>
-                  <Ionicons name="checkmark-circle" size={14} color={Colors.success} />
-                  <Text style={[styles.statusText, { color: Colors.success }]}>
-                    Streak earned today!
-                  </Text>
-                </>
-              )}
-              {streakStatus === "progress" && (
-                <>
-                  <Ionicons name="hourglass-outline" size={14} color="#D4821A" />
-                  <Text style={[styles.statusText, { color: "#D4821A" }]}>
-                    {todaySessions}/4 sessions today
-                  </Text>
-                </>
-              )}
-              {streakStatus === "notStarted" && (
-                <>
-                  <Ionicons name="flame-outline" size={14} color={Colors.textMuted} />
-                  <Text style={[styles.statusText, { color: Colors.textMuted }]}>
-                    Complete 4 sessions to earn streak
-                  </Text>
-                </>
-              )}
+               <View style={styles.heroLeft}>
+                  <View style={styles.flameCircle}>
+                     <Animated.View style={{ transform: [{ scale: flameAnim }] }}>
+                        <Ionicons 
+                          name="flame" 
+                          size={40} 
+                          color={currentStreak > 0 ? "#F5A23A" : "rgba(255,255,255,0.15)"} 
+                        />
+                     </Animated.View>
+                  </View>
+                  <View>
+                     <Animated.Text style={styles.heroNum}>
+                        {scoreAnim.interpolate({
+                          inputRange: [0, 100],
+                          outputRange: ["0", "100"],
+                        }) as any}
+                     </Animated.Text>
+                     <Text style={styles.heroUnit}>Day Streak</Text>
+                  </View>
+               </View>
+            </LinearGradient>
+          </View>
+        </View>
+
+        <Animated.View 
+          style={[
+            styles.sheet, 
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }
+          ]}
+        >
+          <View style={styles.sheetHandle} />
+          
+          <View style={styles.statsRow}>
+             <StatTile label="Record" value={longestStreak} icon="trophy-outline" color="#F5A23A" />
+             <StatTile label="Total" value={totalSessions} icon="checkmark-done-outline" color="#5B9E8F" />
+          </View>
+
+          <View style={styles.calendarSection}>
+            <View style={styles.sectionHeader}>
+               <Text style={styles.sectionTitle}>Activity Map</Text>
+               <View style={styles.todayChip}>
+                  <Text style={styles.todayChipText}>Today is Active</Text>
+               </View>
             </View>
-          </LinearGradient>
-        </View>
-
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Ionicons name="trophy-outline" size={22} color={Colors.accentYellow} />
-            <Text style={styles.statNum}>{longestStreak}</Text>
-            <Text style={styles.statLabel}>Best streak</Text>
-          </View>
-          <View style={[styles.statCard, { borderColor: `${Colors.secondary}40` }]}>
-            <Ionicons name="checkmark-done-outline" size={22} color={Colors.secondary} />
-            <Text style={styles.statNum}>{totalSessions}</Text>
-            <Text style={styles.statLabel}>Total sessions</Text>
-          </View>
-          <View style={[styles.statCard, { borderColor: `${Colors.success}40` }]}>
-            <Ionicons name="today-outline" size={22} color={Colors.success} />
-            <Text style={styles.statNum}>{todaySessions}</Text>
-            <Text style={styles.statLabel}>Today</Text>
-          </View>
-        </View>
-
-        <View style={styles.calendarCard}>
-          <Text style={styles.calendarTitle}>Last 4 weeks</Text>
-          <View style={styles.calendarDays}>
-            {DAYS.map((d, i) => (
-              <Text key={i} style={styles.calendarDayLabel}>{d}</Text>
-            ))}
-          </View>
-          {calendarWeeks.map((week, wi) => (
-            <View key={wi} style={styles.calendarWeek}>
-              {week.map((day, di) => (
-                <View
-                  key={di}
-                  style={[
-                    styles.calendarCell,
-                    !day.inMonth && styles.calendarCellEmpty,
-                    day.hasSession && styles.calendarCellDone,
-                    day.isToday && styles.calendarCellToday,
-                  ]}
-                >
-                  {day.hasSession && !day.isToday && (
-                    <Ionicons name="checkmark" size={12} color={Colors.white} />
-                  )}
-                  {day.isToday && (
-                    <View style={styles.calendarTodayDot} />
-                  )}
+            
+            <View style={styles.calendarCard}>
+              <View style={styles.dayLabels}>
+                {DAYS.map((d, i) => (
+                  <Text key={i} style={styles.dayLabel}>{d}</Text>
+                ))}
+              </View>
+              {calendarWeeks.map((week, wi) => (
+                <View key={wi} style={styles.calendarWeek}>
+                  {week.map((day, di) => (
+                    <View
+                      key={di}
+                      style={[
+                        styles.calendarCell,
+                        !day.inMonth && styles.cellEmpty,
+                        day.hasSession && styles.cellActive,
+                        day.isToday && styles.cellToday,
+                      ]}
+                    >
+                      {day.hasSession && (
+                        <View style={styles.cellDot} />
+                      )}
+                    </View>
+                  ))}
                 </View>
               ))}
             </View>
-          ))}
-          <View style={styles.calendarLegend}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendBox, { backgroundColor: Colors.primary }]} />
-              <Text style={styles.legendText}>Session done</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendBox, { backgroundColor: Colors.border }]} />
-              <Text style={styles.legendText}>No session</Text>
+            
+            <View style={styles.legend}>
+               <View style={styles.legendItem}>
+                  <View style={[styles.legendBox, { backgroundColor: "#5B9E8F" }]} />
+                  <Text style={styles.legendText}>Session</Text>
+               </View>
+               <View style={styles.legendItem}>
+                  <View style={[styles.legendBox, { backgroundColor: "#F2F7F5" }]} />
+                  <Text style={styles.legendText}>Empty</Text>
+               </View>
             </View>
           </View>
-        </View>
 
-        <View style={styles.motivationCard}>
-          <LinearGradient
-            colors={Colors.gradients.deepBreathing}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.motivationGradient}
-          >
-            <Ionicons name="heart-outline" size={24} color={Colors.white} />
-            <Text style={styles.motivationText}>
-              {currentStreak === 0
-                ? "Every journey begins with a single breath. Start yours today."
-                : currentStreak < 7
-                ? "You're building a wonderful habit. Keep breathing, keep growing!"
-                : currentStreak < 30
-                ? `${currentStreak} days strong! You're becoming a mindfulness pro.`
-                : "You're a true wellness champion. Your dedication is inspiring!"}
-            </Text>
-          </LinearGradient>
-        </View>
+          <View style={styles.motivationContainer}>
+             <LinearGradient
+                colors={['#1E352F', '#0F1E1A']}
+                style={styles.motivationCard}
+             >
+                <View style={styles.motivationContent}>
+                   <MaterialCommunityIcons name="heart-pulse" size={24} color="#F5A23A" />
+                   <Text style={styles.motivationText}>
+                      Every day you show up for yourself is a victory. Keep it up!
+                   </Text>
+                </View>
+             </LinearGradient>
+          </View>
+        </Animated.View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  content: {
-    paddingHorizontal: 20,
-    gap: 20,
-  },
-  screenTitle: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 28,
-    color: Colors.text,
-    letterSpacing: -0.3,
-  },
-  heroStreak: {
-    borderRadius: 24,
-    overflow: "hidden",
-    shadowColor: "#F5A23A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  heroGradient: {
-    padding: 28,
+  container: { flex: 1, backgroundColor: "#0A1210" },
+  scroll: { flex: 1 },
+  header: { paddingHorizontal: 24, paddingBottom: 20 },
+  headerTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    gap: 8,
+    marginBottom: 20,
   },
-  flameArea: {
-    position: "relative",
-    marginBottom: 4,
-  },
-  sparkles: {
-    position: "absolute",
-    top: 0,
-    right: -16,
-  },
-  sparkle1: { position: "absolute", top: -4, right: 0 },
-  sparkle2: { position: "absolute", top: 20, right: -10 },
-  streakNumber: {
+  headerTitle: {
     fontFamily: "Inter_700Bold",
-    fontSize: 56,
-    color: "#D4821A",
-    letterSpacing: -2,
-    lineHeight: 60,
+    fontSize: 32,
+    color: "#FFFFFF",
+    letterSpacing: -1,
   },
-  streakLabel: {
+  headerSub: {
     fontFamily: "Inter_500Medium",
-    fontSize: 18,
-    color: "#8B5E1A",
+    fontSize: 14,
+    color: "rgba(255,255,255,0.4)",
+    marginTop: 2,
   },
-  statusBadge: {
+  brandLogo: { width: 44, height: 44, opacity: 0.9, borderRadius: 10 },
+  sleekHero: { marginTop: 10 },
+  heroGlass: {
+    borderRadius: 30,
+    borderWidth: 1.2,
+    borderColor: "rgba(255,255,255,0.08)",
+    padding: 20,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: "rgba(0,0,0,0.05)",
-    borderRadius: 20,
+    justifyContent: "space-between",
+    overflow: "hidden",
+  },
+  heroLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  flameCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "rgba(255,255,255,0.05)",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+  },
+  heroNum: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 36,
+    color: "#FFFFFF",
+    letterSpacing: -1,
+  },
+  heroUnit: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+    color: "rgba(255,255,255,0.4)",
+    marginTop: -2,
+  },
+  heroRight: {},
+  heroStatus: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    marginTop: 8,
+    borderRadius: 14,
   },
-  statusBadgeDone: { backgroundColor: `${Colors.success}20` },
-  statusBadgeProgress: { backgroundColor: "#FFF0DC" },
-  statusText: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 13,
+  heroStatusText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  sheet: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 48,
+    borderTopRightRadius: 48,
+    paddingTop: 12,
+    paddingBottom: 100,
+    flex: 1,
+    minHeight: SCREEN_HEIGHT * 0.7,
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    backgroundColor: "rgba(0,0,0,0.06)",
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 30,
   },
   statsRow: {
     flexDirection: "row",
-    gap: 10,
+    paddingHorizontal: 24,
+    gap: 12,
+    marginBottom: 32,
   },
-  statCard: {
+  statTile: {
     flex: 1,
-    backgroundColor: Colors.white,
-    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
     padding: 16,
+    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 12,
     borderWidth: 1,
-    borderColor: `${Colors.accentYellow}40`,
+    borderColor: "rgba(0,0,0,0.02)",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.02,
+    shadowRadius: 10,
+    elevation: 2,
   },
-  statNum: {
+  statIconBg: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statValue: {
     fontFamily: "Inter_700Bold",
-    fontSize: 24,
-    color: Colors.text,
-    letterSpacing: -0.5,
+    fontSize: 18,
+    color: "#1E352F",
   },
   statLabel: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 11,
-    color: Colors.textMuted,
-    textAlign: "center",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+    color: "#A0B5B0",
+    textTransform: "uppercase",
+  },
+  calendarSection: { paddingHorizontal: 24, marginBottom: 32 },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 20,
+    color: "#1E352F",
+    letterSpacing: -0.5,
+  },
+  todayChip: {
+    backgroundColor: "rgba(91, 158, 143, 0.1)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  todayChipText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    color: "#5B9E8F",
+    textTransform: "uppercase",
   },
   calendarCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
-    padding: 20,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 32,
+    padding: 24,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: "rgba(0,0,0,0.03)",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
+    shadowRadius: 20,
+    elevation: 3,
     gap: 12,
   },
-  calendarTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
-    color: Colors.text,
-  },
-  calendarDays: {
+  dayLabels: {
     flexDirection: "row",
-    justifyContent: "space-around",
+    justifyContent: "space-between",
+    marginBottom: 4,
   },
-  calendarDayLabel: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    color: Colors.textMuted,
-    width: 30,
+  dayLabel: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+    color: "#A0B5B0",
+    width: 32,
     textAlign: "center",
   },
   calendarWeek: {
     flexDirection: "row",
-    justifyContent: "space-around",
+    justifyContent: "space-between",
   },
   calendarCell: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: Colors.border,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: "#F2F7F5",
     alignItems: "center",
     justifyContent: "center",
   },
-  calendarCellEmpty: {
-    backgroundColor: "transparent",
+  cellEmpty: { backgroundColor: "transparent" },
+  cellActive: {
+    backgroundColor: "#5B9E8F",
   },
-  calendarCellDone: {
-    backgroundColor: Colors.primary,
+  cellToday: {
+    borderWidth: 2,
+    borderColor: "#F5A23A",
   },
-  calendarCellToday: {
-    backgroundColor: Colors.secondary,
-  },
-  calendarTodayDot: {
+  cellDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: Colors.white,
+    backgroundColor: "#FFFFFF",
   },
-  calendarLegend: {
+  legend: {
     flexDirection: "row",
     gap: 20,
-    marginTop: 4,
+    marginTop: 16,
+    paddingHorizontal: 8,
   },
   legendItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
   },
   legendBox: {
-    width: 12,
-    height: 12,
+    width: 10,
+    height: 10,
     borderRadius: 3,
   },
   legendText: {
-    fontFamily: "Inter_400Regular",
+    fontFamily: "Inter_500Medium",
     fontSize: 12,
-    color: Colors.textMuted,
+    color: "#A0B5B0",
   },
+  motivationContainer: { paddingHorizontal: 24 },
   motivationCard: {
-    borderRadius: 20,
+    borderRadius: 32,
     overflow: "hidden",
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  motivationGradient: {
     padding: 20,
+  },
+  motivationContent: {
     flexDirection: "row",
-    gap: 12,
-    alignItems: "flex-start",
+    alignItems: "center",
+    gap: 16,
   },
   motivationText: {
-    fontFamily: "Inter_500Medium",
+    fontFamily: "Inter_600SemiBold",
     fontSize: 14,
-    color: Colors.white,
+    color: "#FFFFFF",
     flex: 1,
-    lineHeight: 21,
+    lineHeight: 22,
   },
 });

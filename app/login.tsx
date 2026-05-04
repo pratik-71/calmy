@@ -7,12 +7,21 @@ import {
   Platform,
   Animated,
   Easing,
+  Image,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
+import { useApp } from "@/context/AppContext";
+import { makeRedirectUri } from "expo-auth-session";
+import * as QueryParams from "expo-auth-session/build/QueryParams";
+import * as WebBrowser from "expo-web-browser";
+import * as Linking from "expo-linking";
+import { supabase } from "@/lib/supabase";
+
+WebBrowser.maybeCompleteAuthSession(); // Required for web flows
 
 function BreathingIllustration() {
   const scale1 = useRef(new Animated.Value(1)).current;
@@ -110,9 +119,86 @@ function BreathingIllustration() {
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
+  const { completeOnboarding } = useApp();
+
+  const handleSkip = () => {
+    completeOnboarding({
+      userName: "Friend",
+      sleepHour: 22,
+      sleepMinute: 0,
+      wakeHour: 7,
+      wakeMinute: 0,
+      breakInterval: 60,
+    });
+    router.replace("/(tabs)");
+  };
+
+  useEffect(() => {
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        router.replace("/");
+      }
+    };
+    checkSession();
+  }, []);
 
   const handleContinue = () => {
     router.push("/onboarding");
+  };
+
+  const createSessionFromUrl = async (url: string) => {
+    const { params, errorCode } = QueryParams.getQueryParams(url);
+
+    if (errorCode) throw new Error(errorCode);
+    const { access_token, refresh_token } = params;
+
+    if (!access_token) return;
+
+    const { data, error } = await supabase.auth.setSession({
+      access_token,
+      refresh_token,
+    });
+    if (error) throw error;
+    
+    // Automatically transition to the next step
+    if (data.session) {
+       router.replace("/");
+    }
+  };
+
+  // Perform Google OAuth sign in
+  const performOAuth = async () => {
+    try {
+      // 1. Configure the Redirect URI strictly using Expo makeRedirectUri
+      // This will generate 'calmy://' in bare app, and 'exp://' in Expo Go.
+      const redirectTo = makeRedirectUri({ scheme: "calmy" });
+
+      // 2. Request the OAuth URL from Supabase
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+        },
+      });
+
+      if (error) throw error;
+
+      // 3. Open that URL using the system's secure web browser
+      const res = await WebBrowser.openAuthSessionAsync(
+        data?.url ?? "",
+        redirectTo
+      );
+
+      // 4. Handle the success callback!
+      if (res.type === "success") {
+        const { url } = res;
+        await createSessionFromUrl(url);
+      }
+    } catch (err) {
+      console.error("OAuth error:", err);
+    }
   };
 
   return (
@@ -130,8 +216,12 @@ export default function LoginScreen() {
         ]}
       >
         <View style={styles.header}>
-          <Text style={styles.tagline}>Find your calm</Text>
-          <Text style={styles.appName}>StressBuddy</Text>
+          <Image 
+            source={require("@/assets/logo.png")} 
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.appName}>Calmy</Text>
           <Text style={styles.subtitle}>
             Your daily companion for{"\n"}peace of mind
           </Text>
@@ -145,7 +235,7 @@ export default function LoginScreen() {
               styles.googleButton,
               pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
             ]}
-            onPress={handleContinue}
+            onPress={performOAuth}
           >
             <View style={styles.googleInner}>
               <Ionicons name="logo-google" size={20} color={Colors.text} />
@@ -155,16 +245,17 @@ export default function LoginScreen() {
 
           <Pressable
             style={({ pressed }) => [
-              styles.guestButton,
-              pressed && { opacity: 0.7 },
+              styles.skipButton,
+              pressed && { opacity: 0.6 }
             ]}
-            onPress={handleContinue}
+            onPress={handleSkip}
           >
-            <Text style={styles.guestText}>Continue as Guest</Text>
+            <Text style={styles.skipText}>Skip for now</Text>
+            <Ionicons name="arrow-forward" size={14} color={Colors.textMuted} />
           </Pressable>
 
           <Text style={styles.terms}>
-            By continuing, you agree to our Terms & Privacy Policy
+            By continuing, you agree to our Terms &amp; Privacy Policy
           </Text>
         </View>
       </View>
@@ -180,6 +271,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   header: { alignItems: "center", gap: 8 },
+  logo: {
+    width: 120,
+    height: 120,
+    marginBottom: 0,
+    borderRadius: 20,
+  },
   tagline: {
     fontFamily: "Inter_500Medium",
     fontSize: 13,
@@ -247,11 +344,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Colors.text,
   },
-  guestButton: { paddingVertical: 12 },
   guestText: {
     fontFamily: "Inter_500Medium",
     fontSize: 15,
     color: Colors.textSecondary,
+  },
+  skipButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+  },
+  skipText: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+    color: Colors.textMuted,
   },
   terms: {
     fontFamily: "Inter_400Regular",

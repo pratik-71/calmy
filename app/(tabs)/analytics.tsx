@@ -7,113 +7,104 @@ import {
   Platform,
   Animated,
   Pressable,
+  Image,
+  Dimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
 import { router } from "expo-router";
 
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+const CARD_WIDTH = (SCREEN_WIDTH - 60) / 2;
+
 interface HealthMetric {
   id: string;
   label: string;
-  category: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  subtitle: string;
+  icon: string;
+  iconPack: "Ionicons" | "MaterialCommunityIcons";
   direction: "up" | "down";
   unit: string;
   maxValue: number;
   maxSessions: number;
   color: string;
-  gradientColors: readonly [string, string];
-  description: string;
-  scientificNote: string;
 }
 
 const METRICS: HealthMetric[] = [
   {
+    id: "cortisol",
+    label: "Stress",
+    subtitle: "Daily level",
+    icon: "lightning-bolt",
+    iconPack: "MaterialCommunityIcons",
+    direction: "down",
+    unit: "%",
+    maxValue: 22,
+    maxSessions: 50,
+    color: "#4CC9F0",
+  },
+  {
     id: "skin_glow",
-    label: "Skin Glow",
-    category: "Skin",
-    icon: "sparkles-outline",
+    label: "Skin",
+    subtitle: "Health glow",
+    icon: "sparkles",
+    iconPack: "Ionicons",
     direction: "up",
     unit: "%",
-    maxValue: 10,
-    maxSessions: 50,
-    color: "#F5C842",
-    gradientColors: ["#F5D080", "#F5A23A"],
-    description: "Improved circulation from deep breathing boosts skin radiance",
-    scientificNote: "Breathing reduces cortisol, which is known to degrade collagen",
+    maxValue: 12,
+    maxSessions: 40,
+    color: "#E06B2F",
   },
   {
-    id: "acne",
-    label: "Acne Occurrence",
-    category: "Skin",
-    icon: "shield-checkmark-outline",
+    id: "heart_risk",
+    label: "Heart",
+    subtitle: "Vitality",
+    icon: "heart-pulse",
+    iconPack: "MaterialCommunityIcons",
     direction: "down",
     unit: "%",
-    maxValue: 5,
-    maxSessions: 25,
-    color: "#F5A78A",
-    gradientColors: ["#F5A78A", "#E8765E"],
-    description: "Stress hormones trigger acne; mindfulness reduces their production",
-    scientificNote: "Lower cortisol means reduced sebum production and breakouts",
+    maxValue: 18,
+    maxSessions: 60,
+    color: "#FF6347",
   },
   {
-    id: "cortisol",
-    label: "Cortisol Level",
-    category: "Hormones",
-    icon: "trending-down-outline",
-    direction: "down",
-    unit: "%",
-    maxValue: 20,
-    maxSessions: 50,
-    color: "#7AAEDD",
-    gradientColors: ["#6B9ECC", "#AAC8E8"],
-    description: "Controlled breathing directly lowers your stress hormone baseline",
-    scientificNote: "Studies show 20% cortisol reduction with regular mindfulness",
-  },
-  {
-    id: "sleep",
-    label: "Sleep Quality",
-    category: "Recovery",
-    icon: "moon-outline",
+    id: "focus",
+    label: "Focus",
+    subtitle: "Clarity",
+    icon: "brain",
+    iconPack: "MaterialCommunityIcons",
     direction: "up",
     unit: "%",
     maxValue: 25,
     maxSessions: 50,
-    color: "#A893D8",
-    gradientColors: ["#8B7CC8", "#BAA8D4"],
-    description: "Evening breathing exercises prepare your nervous system for rest",
-    scientificNote: "Parasympathetic activation helps you fall asleep 40% faster",
+    color: "#56CFE1",
   },
   {
-    id: "mood",
-    label: "Mood Score",
-    category: "Mental",
-    icon: "happy-outline",
+    id: "sleep",
+    label: "Sleep",
+    subtitle: "Rest quality",
+    icon: "moon",
+    iconPack: "Ionicons",
     direction: "up",
     unit: "%",
     maxValue: 30,
-    maxSessions: 60,
-    color: "#80C89A",
-    gradientColors: ["#6EBF8B", "#9FD4AD"],
-    description: "Regular mindfulness rewires emotional regulation pathways",
-    scientificNote: "Mindfulness increases serotonin and decreases anxiety markers",
+    maxSessions: 50,
+    color: "#C77DFF",
   },
   {
-    id: "focus",
-    label: "Focus & Clarity",
-    category: "Mental",
-    icon: "eye-outline",
+    id: "mood",
+    label: "Mood",
+    subtitle: "Happiness",
+    icon: "emoticon-happy",
+    iconPack: "MaterialCommunityIcons",
     direction: "up",
     unit: "%",
-    maxValue: 20,
-    maxSessions: 50,
-    color: "#5B9E8F",
-    gradientColors: ["#4A9B8E", "#7DC4B7"],
-    description: "Mindful breathing floods your brain with oxygen for clear thinking",
-    scientificNote: "Oxygenation improves prefrontal cortex activity by up to 20%",
+    maxValue: 35,
+    maxSessions: 60,
+    color: "#06D6A0",
   },
 ];
 
@@ -122,214 +113,126 @@ function computeValue(sessions: number, metric: HealthMetric): number {
   return Math.min(metric.maxValue, parseFloat(raw.toFixed(1)));
 }
 
-function getProgressPercent(value: number, maxValue: number): number {
-  return Math.min(1, value / maxValue);
-}
-
-function AnimatedBar({
-  progress,
-  color,
-  gradientColors,
-}: {
-  progress: number;
-  color: string;
-  gradientColors: readonly [string, string];
-}) {
-  const widthAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(widthAnim, {
-      toValue: progress,
-      duration: 1200,
-      useNativeDriver: false,
-    }).start();
-  }, [progress]);
+function MetricCard({ metric, value }: { metric: HealthMetric; value: number }) {
+  const progress = value / metric.maxValue;
+  const isUp = metric.direction === "up";
 
   return (
-    <View style={barStyles.track}>
-      <Animated.View
-        style={[
-          barStyles.fill,
-          {
-            width: widthAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["0%", "100%"],
-            }),
-          },
-        ]}
-      >
-        <LinearGradient
-          colors={gradientColors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={StyleSheet.absoluteFill}
-        />
-      </Animated.View>
-    </View>
-  );
-}
-
-const barStyles = StyleSheet.create({
-  track: {
-    height: 10,
-    backgroundColor: Colors.backgroundAlt,
-    borderRadius: 5,
-    overflow: "hidden",
-  },
-  fill: {
-    height: "100%",
-    borderRadius: 5,
-    overflow: "hidden",
-  },
-});
-
-function MetricCard({
-  metric,
-  value,
-  totalSessions,
-}: {
-  metric: HealthMetric;
-  value: number;
-  totalSessions: number;
-}) {
-  const progress = getProgressPercent(value, metric.maxValue);
-  const sessionsToMax = Math.max(0, metric.maxSessions - totalSessions);
-  const isMaxed = value >= metric.maxValue;
-
-  return (
-    <View style={styles.metricCard}>
-      <View style={styles.metricHeader}>
-        <LinearGradient
-          colors={metric.gradientColors}
-          style={styles.metricIconBg}
-        >
-          <Ionicons name={metric.icon} size={20} color={Colors.white} />
-        </LinearGradient>
-        <View style={styles.metricHeaderText}>
-          <View style={styles.metricTitleRow}>
-            <Text style={styles.metricLabel}>{metric.label}</Text>
-            <View style={styles.metricCategoryBadge}>
-              <Text style={styles.metricCategory}>{metric.category}</Text>
-            </View>
-          </View>
-          <Text style={styles.metricDesc}>{metric.description}</Text>
-        </View>
-      </View>
-
-      <View style={styles.metricValueRow}>
-        <View style={styles.metricChangeContainer}>
-          <View
-            style={[
-              styles.metricChangeBadge,
-              { backgroundColor: metric.gradientColors[0] + "22" },
-            ]}
-          >
-            <Ionicons
-              name={metric.direction === "up" ? "arrow-up" : "arrow-down"}
-              size={12}
-              color={metric.color}
-            />
-            <Text style={[styles.metricChangeText, { color: metric.color }]}>
-              {metric.direction === "down" ? "-" : "+"}{value}{metric.unit}
-            </Text>
-          </View>
-          {isMaxed ? (
-            <View style={styles.maxedBadge}>
-              <Ionicons name="checkmark-circle" size={12} color={Colors.success} />
-              <Text style={styles.maxedText}>Optimal!</Text>
-            </View>
+    <View style={styles.premiumTile}>
+      <View style={styles.tileHeader}>
+        <View style={[styles.iconWrapper, { backgroundColor: metric.color + "12" }]}>
+          {metric.iconPack === "Ionicons" ? (
+            <Ionicons name={metric.icon as any} size={20} color={metric.color} />
           ) : (
-            <Text style={styles.metricRemaining}>
-              {sessionsToMax} sessions to max
-            </Text>
+            <MaterialCommunityIcons name={metric.icon as any} size={20} color={metric.color} />
           )}
         </View>
-        <Text style={styles.metricMaxLabel}>
-          Max: {metric.direction === "down" ? "-" : "+"}{metric.maxValue}{metric.unit}
-        </Text>
+        <View style={styles.badgePill}>
+          <Text style={[styles.badgePillText, { color: metric.color }]}>
+            {isUp ? "+" : "-"}{value}%
+          </Text>
+        </View>
+      </View>
+      
+      <View style={styles.tileBody}>
+        <Text style={styles.tileLabelText}>{metric.label}</Text>
+        <Text style={styles.tileSubText}>{metric.subtitle}</Text>
       </View>
 
-      <AnimatedBar
-        progress={progress}
-        color={metric.color}
-        gradientColors={metric.gradientColors}
-      />
-
-      <Text style={styles.metricNote}>{metric.scientificNote}</Text>
     </View>
   );
 }
 
-function WellnessScore({ totalSessions }: { totalSessions: number }) {
+function CalmScore({ totalSessions }: { totalSessions: number }) {
   const score = Math.min(100, Math.round((totalSessions / 60) * 100));
   const scoreAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    Animated.timing(scoreAnim, {
-      toValue: score,
-      duration: 1400,
-      useNativeDriver: false,
-    }).start();
+    Animated.parallel([
+      Animated.timing(scoreAnim, {
+        toValue: score,
+        duration: 2000,
+        useNativeDriver: false,
+      }),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 1.1,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+        ])
+      )
+    ]).start();
   }, [score]);
 
-  const level =
-    score < 20 ? "Beginner" :
-    score < 40 ? "Growing" :
-    score < 60 ? "Mindful" :
-    score < 80 ? "Focused" : "Zen Master";
-
-  const levelColor =
-    score < 20 ? Colors.textMuted :
-    score < 40 ? Colors.accent :
-    score < 60 ? Colors.secondary :
-    score < 80 ? Colors.primary : "#F5D080";
-
   return (
-    <View style={styles.wellnessCard}>
+    <View style={styles.heroContainer}>
       <LinearGradient
-        colors={["#2D5F58", "#4A9B8E", "#5B9E8F"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.wellnessGradient}
+        colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.03)']}
+        style={styles.mainGlassCard}
       >
-        <View style={styles.wellnessLeft}>
-          <Text style={styles.wellnessTitle}>Wellness Score</Text>
-          <Text style={styles.wellnessSub}>
-            Based on {totalSessions} session{totalSessions !== 1 ? "s" : ""}
-          </Text>
-          <View style={[styles.levelBadge, { backgroundColor: levelColor + "30", borderColor: levelColor + "60" }]}>
-            <Ionicons name="ribbon-outline" size={13} color={levelColor} />
-            <Text style={[styles.levelText, { color: levelColor }]}>{level}</Text>
+        <View style={styles.glassContent}>
+          <View style={styles.glassLeft}>
+         
+            
+            <Text style={styles.calmTitle}>Calm Score</Text>
+            <View style={styles.scoreRowLarge}>
+               <Animated.Text style={styles.scoreNumLarge}>
+                 {scoreAnim.interpolate({
+                   inputRange: [0, 100],
+                   outputRange: ["0", "100"],
+                 }) as any}
+               </Animated.Text>
+               <Text style={styles.scoreSymbolLarge}>%</Text>
+            </View>
           </View>
-        </View>
-        <View style={styles.wellnessRight}>
-          <Animated.Text style={styles.wellnessScore}>
-            {scoreAnim.interpolate({
-              inputRange: [0, 100],
-              outputRange: ["0", "100"],
-            }) as any}
-          </Animated.Text>
-          <Text style={styles.wellnessScoreMax}>/100</Text>
+
+          <View style={styles.glassRight}>
+             <View style={styles.progressRingContainer}>
+                {/* Visual Ring Mockup */}
+                <View style={styles.ringBackground} />
+                
+                <Animated.View style={[styles.ringPulse, { transform: [{ scale: pulseAnim }] }]}>
+                   <Ionicons name="heart" size={32} color="#5B9E8F" />
+                </Animated.View>
+             </View>
+          </View>
         </View>
       </LinearGradient>
     </View>
   );
 }
 
-const CATEGORIES = ["All", "Skin", "Hormones", "Recovery", "Mental"];
-
 export default function AnalyticsScreen() {
   const insets = useSafeAreaInsets();
-  const { totalSessions, isPremium } = useApp();
+  const { totalSessions } = useApp();
   const [selectedCategory, setSelectedCategory] = React.useState("All");
 
-  const filteredMetrics = useMemo(
-    () =>
-      selectedCategory === "All"
-        ? METRICS
-        : METRICS.filter((m) => m.category === selectedCategory),
-    [selectedCategory]
-  );
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        tension: 20,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   const metricValues = useMemo(
     () =>
@@ -341,406 +244,304 @@ export default function AnalyticsScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={styles.root}>
+      <LinearGradient
+        colors={['#0A1210', '#0F1E1A', '#1A332C']}
+        style={StyleSheet.absoluteFill}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      />
+      
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Platform.OS === "web" ? 67 : insets.top + 16,
-            paddingBottom: Platform.OS === "web" ? 34 + 84 : 100,
-          },
-        ]}
+        style={styles.scroller}
+        contentContainerStyle={{ paddingTop: insets.top + 10 }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.titleRow}>
-          <View>
-            <Text style={styles.screenTitle}>Analytics</Text>
-            <Text style={styles.screenSub}>Your body's stress response progress</Text>
+        <View style={styles.headerArea}>
+          <View style={styles.topNav}>
+            <View>
+              <Text style={styles.mainTitle}>Analytics</Text>
+              <Text style={styles.subTitle}>Real-time biometric response</Text>
+            </View>
+            <Image source={require("@/assets/logo.png")} style={styles.brandIcon} />
           </View>
-          {!isPremium && (
-            <Pressable
-              style={styles.premiumChip}
-              onPress={() => router.push("/paywall")}
-            >
-              <Ionicons name="diamond" size={12} color="#F5A23A" />
-              <Text style={styles.premiumChipText}>Premium</Text>
-            </Pressable>
-          )}
+          <CalmScore totalSessions={totalSessions} />
         </View>
 
-        <WellnessScore totalSessions={totalSessions} />
-
-        {totalSessions === 0 && (
-          <View style={styles.emptyState}>
-            <Ionicons name="bar-chart-outline" size={40} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No data yet</Text>
-            <Text style={styles.emptySub}>
-              Complete your first breathing session to see how it affects your body
-            </Text>
-            <Pressable
-              style={styles.startSessionBtn}
-              onPress={() => router.push("/exercise/deep")}
-            >
-              <LinearGradient
-                colors={Colors.gradients.deepBreathing}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.startSessionGradient}
-              >
-                <Text style={styles.startSessionText}>Start First Session</Text>
-              </LinearGradient>
-            </Pressable>
+        <Animated.View 
+          style={[
+            styles.whiteSheet, 
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }
+          ]}
+        >
+          <View style={styles.sheetHandle} />
+          
+          <View style={styles.sheetContent}>
+            <Text style={styles.sectionHeaderTitle}>Biometric Impact</Text>
+            <Text style={styles.sectionHeaderSub}>Estimates based on {totalSessions} total sessions</Text>
           </View>
-        )}
 
-        {totalSessions > 0 && (
-          <>
-            <View style={styles.sessionContext}>
-              <Ionicons name="information-circle-outline" size={15} color={Colors.secondary} />
-              <Text style={styles.sessionContextText}>
-                Values update with every completed session. Keep going to maximize your health gains!
-              </Text>
-            </View>
+          <View style={styles.tilesGrid}>
+            {METRICS.map((m) => (
+              <MetricCard key={m.id} metric={m} value={metricValues[m.id]} />
+            ))}
+          </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.categoryRow}
-            >
-              {CATEGORIES.map((cat) => (
-                <Pressable
-                  key={cat}
-                  style={[
-                    styles.categoryChip,
-                    cat === selectedCategory && styles.categoryChipActive,
-                  ]}
-                  onPress={() => setSelectedCategory(cat)}
-                >
-                  <Text
-                    style={[
-                      styles.categoryChipText,
-                      cat === selectedCategory && styles.categoryChipTextActive,
-                    ]}
-                  >
-                    {cat}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            <View style={styles.metricsGrid}>
-              {filteredMetrics.map((metric) => (
-                <MetricCard
-                  key={metric.id}
-                  metric={metric}
-                  value={metricValues[metric.id]}
-                  totalSessions={totalSessions}
-                />
-              ))}
-            </View>
-
-            <View style={styles.disclaimerCard}>
-              <Ionicons name="flask-outline" size={16} color={Colors.textMuted} />
-              <Text style={styles.disclaimerText}>
-                Metrics are evidence-based estimates derived from peer-reviewed research on mindfulness and breathing exercises. Individual results may vary.
-              </Text>
-            </View>
-          </>
-        )}
+          <View style={styles.footerDisclaimer}>
+             <Ionicons name="shield-checkmark" size={14} color="#A0B5B0" />
+             <Text style={styles.disclaimerContentText}>
+               Progress data is processed locally on your device.
+             </Text>
+          </View>
+        </Animated.View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  content: { paddingHorizontal: 20, gap: 18 },
-  titleRow: {
+  root: { flex: 1, backgroundColor: "#0A1210" },
+  scroller: { flex: 1 },
+  headerArea: { paddingHorizontal: 24, paddingBottom: 24 },
+  topNav: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
+    alignItems: "center",
+    marginBottom: 24,
   },
-  screenTitle: {
+  mainTitle: {
     fontFamily: "Inter_700Bold",
-    fontSize: 28,
-    color: Colors.text,
-    letterSpacing: -0.3,
+    fontSize: 34,
+    color: "#FFFFFF",
+    letterSpacing: -1.2,
   },
-  screenSub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    color: Colors.textSecondary,
+  subTitle: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 15,
+    color: "rgba(255,255,255,0.4)",
     marginTop: 2,
   },
-  premiumChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "#FFF5E0",
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: "#FFD9A0",
-  },
-  premiumChipText: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
-    color: "#D4821A",
-  },
-  wellnessCard: {
-    borderRadius: 24,
+  brandIcon: { width: 44, height: 44, opacity: 0.9 },
+  heroContainer: { marginTop: 8 },
+  mainGlassCard: {
+    borderRadius: 40,
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.1)",
     overflow: "hidden",
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-  wellnessGradient: {
     padding: 24,
+  },
+  glassContent: {
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
+    alignItems: "center",
   },
-  wellnessLeft: { gap: 6 },
-  wellnessTitle: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 18,
-    color: Colors.white,
-  },
-  wellnessSub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
-  },
-  levelBadge: {
+  glassLeft: { flex: 1, gap: 4 },
+  brandRow: { marginBottom: 8 },
+  liveBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
     alignSelf: "flex-start",
-    borderWidth: 1,
-    marginTop: 4,
   },
-  levelText: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 12,
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#FF6347",
+    shadowColor: "#FF6347",
+    shadowRadius: 4,
+    shadowOpacity: 0.8,
   },
-  wellnessRight: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 2,
-  },
-  wellnessScore: {
+  liveText: {
     fontFamily: "Inter_700Bold",
-    fontSize: 58,
-    color: Colors.white,
-    letterSpacing: -2,
-    lineHeight: 64,
-  },
-  wellnessScoreMax: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 18,
+    fontSize: 10,
     color: "rgba(255,255,255,0.6)",
-    paddingBottom: 6,
+    letterSpacing: 1,
   },
-  emptyState: {
+  calmTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    color: "rgba(255,255,255,0.5)",
+  },
+  scoreRowLarge: { flexDirection: "row", alignItems: "baseline", gap: 4 },
+  scoreNumLarge: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 64,
+    color: "#FFFFFF",
+    letterSpacing: -2,
+  },
+  scoreSymbolLarge: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 24,
+    color: "rgba(255,255,255,0.3)",
+  },
+  todayStats: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    marginTop: 12,
+  },
+  statMini: { gap: 2 },
+  statMiniVal: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+    color: "#FFFFFF",
+  },
+  statMiniLabel: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 11,
+    color: "rgba(255,255,255,0.4)",
+    textTransform: "uppercase",
+  },
+  statDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  glassRight: {
     alignItems: "center",
     gap: 12,
-    paddingVertical: 32,
-    backgroundColor: Colors.white,
-    borderRadius: 20,
-    paddingHorizontal: 24,
+  },
+  progressRingContainer: {
+    width: 110,
+    height: 110,
+    alignItems: "center",
+    justifyContent: "center",
+    position: 'relative',
+  },
+  ringBackground: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 55,
+    borderWidth: 10,
+    borderColor: "rgba(255,255,255,0.05)",
+  },
+  ringFill: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "rgba(91, 158, 143, 0.15)",
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+  },
+  ringPulse: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "rgba(91, 158, 143, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: "rgba(91, 158, 143, 0.2)",
   },
-  emptyTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 18,
-    color: Colors.text,
-  },
-  emptySub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 14,
-    color: Colors.textSecondary,
-    textAlign: "center",
-    lineHeight: 21,
-  },
-  startSessionBtn: {
-    borderRadius: 14,
-    overflow: "hidden",
-    marginTop: 4,
-  },
-  startSessionGradient: {
-    paddingHorizontal: 28,
-    paddingVertical: 14,
-  },
-  startSessionText: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 15,
-    color: Colors.white,
-  },
-  sessionContext: {
-    flexDirection: "row",
-    gap: 8,
-    backgroundColor: `${Colors.secondary}15`,
-    borderRadius: 12,
-    padding: 12,
-    alignItems: "flex-start",
-  },
-  sessionContextText: {
-    fontFamily: "Inter_400Regular",
+  statusMsg: {
+    fontFamily: "Inter_700Bold",
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: "#5B9E8F",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  whiteSheet: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 48,
+    borderTopRightRadius: 48,
+    paddingTop: 12,
+    paddingBottom: 100,
     flex: 1,
-    lineHeight: 18,
+    minHeight: SCREEN_HEIGHT * 0.7,
   },
-  categoryRow: {
-    gap: 8,
-    paddingHorizontal: 2,
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    backgroundColor: "rgba(0,0,0,0.06)",
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 20,
   },
-  categoryChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: Colors.white,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
+  sheetContent: { paddingHorizontal: 28, marginBottom: 24 },
+  sectionHeaderTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 22,
+    color: "#1E352F",
+    letterSpacing: -0.6,
   },
-  categoryChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  categoryChipText: {
+  sectionHeaderSub: {
     fontFamily: "Inter_500Medium",
     fontSize: 13,
-    color: Colors.textSecondary,
+    color: "#A0B5B0",
+    marginTop: 2,
   },
-  categoryChipTextActive: {
-    color: Colors.white,
-    fontFamily: "Inter_600SemiBold",
+  tilesGrid: {
+    paddingHorizontal: 24,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    gap: 12,
   },
-  metricsGrid: { gap: 14 },
-  metricCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+  premiumTile: {
+    width: CARD_WIDTH,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 32,
     padding: 18,
     gap: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowRadius: 20,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.02)",
   },
-  metricHeader: {
+  tileHeader: {
     flexDirection: "row",
-    gap: 12,
-    alignItems: "flex-start",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
-  metricIconBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+  iconWrapper: {
+    width: 42,
+    height: 42,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
-  metricHeaderText: { flex: 1, gap: 4 },
-  metricTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+  badgePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: "rgba(0,0,0,0.03)",
   },
-  metricLabel: {
+  badgePillText: {
     fontFamily: "Inter_700Bold",
-    fontSize: 15,
-    color: Colors.text,
+    fontSize: 13,
   },
-  metricCategoryBadge: {
-    backgroundColor: Colors.backgroundAlt,
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+  tileBody: { gap: 1 },
+  tileLabelText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 17,
+    color: "#1E352F",
+    letterSpacing: -0.4,
   },
-  metricCategory: {
+  tileSubText: {
     fontFamily: "Inter_500Medium",
-    fontSize: 10,
-    color: Colors.textMuted,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  metricDesc: {
-    fontFamily: "Inter_400Regular",
     fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 17,
+    color: "#A0B5B0",
   },
-  metricValueRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  metricChangeContainer: {
+  footerDisclaimer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    paddingHorizontal: 30,
+    marginTop: 40,
+    justifyContent: "center",
   },
-  metricChangeBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  metricChangeText: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 14,
-  },
-  metricRemaining: {
-    fontFamily: "Inter_400Regular",
+  disclaimerContentText: {
+    fontFamily: "Inter_500Medium",
     fontSize: 11,
-    color: Colors.textMuted,
-  },
-  maxedBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  maxedText: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 11,
-    color: Colors.success,
-  },
-  metricMaxLabel: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  metricNote: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 11,
-    color: Colors.textMuted,
-    lineHeight: 16,
-    fontStyle: "italic",
-  },
-  disclaimerCard: {
-    flexDirection: "row",
-    gap: 8,
-    backgroundColor: Colors.backgroundAlt,
-    borderRadius: 14,
-    padding: 14,
-    alignItems: "flex-start",
-  },
-  disclaimerText: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 11,
-    color: Colors.textMuted,
-    flex: 1,
-    lineHeight: 17,
+    color: "#A0B5B0",
+    textAlign: "center",
   },
 });

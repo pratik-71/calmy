@@ -7,6 +7,7 @@ import {
   Platform,
   ScrollView,
   Animated,
+  Dimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,30 +17,37 @@ import Colors from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
 import * as Haptics from "expo-haptics";
 
-const TRUST_STATS = [
-  { value: "250K+", label: "Active users" },
-  { value: "4.9", label: "App rating" },
-  { value: "92%", label: "Feel calmer" },
-  { value: "#1", label: "Wellness app" },
+
+
+const IMPACT_STATS = [
+  { value: "40%", label: "Stress Reduction" },
+  { value: "52%", label: "Focus Improvement" },
+  { value: "3x", label: "Better Sleep Quality" },
 ];
 
 const REVIEWS = [
   {
-    name: "Sarah M.",
-    avatar: "S",
-    text: "My anxiety has dropped noticeably after just 2 weeks. The breathing exercises really work.",
+    name: "Dr. Elena G.",
+    role: "Psychologist",
+    text: "The clinical accuracy of these exercises is impressive. My patients report immediate relief.",
     stars: 5,
   },
   {
-    name: "James K.",
-    avatar: "J",
-    text: "Best wellness investment I've made. I sleep better and feel more focused at work.",
+    name: "Mark T.",
+    role: "Manager",
+    text: "I use the Box Breathing before every meeting. It's a game changer for my focus and skin clarity.",
     stars: 5,
   },
   {
-    name: "Priya R.",
-    avatar: "P",
-    text: "The daily streaks keep me coming back. I've done 30 days in a row now!",
+    name: "Sarah L.",
+    role: "Yoga Instructor",
+    text: "Beautiful interface and the haptic feedback makes breathing so much more intuitive.",
+    stars: 5,
+  },
+  {
+    name: "Jason W.",
+    role: "Software Engineer",
+    text: "The only app that actually helps me wind down after a long day of coding. 5 stars!",
     stars: 5,
   },
 ];
@@ -79,6 +87,8 @@ function PulseRing() {
     />
   );
 }
+
+const SCREEN_WIDTH = Dimensions.get("window").width;
 
 export default function PaywallScreen() {
   const insets = useSafeAreaInsets();
@@ -127,46 +137,49 @@ export default function PaywallScreen() {
               <Ionicons name="diamond" size={36} color="#FFF" />
             </LinearGradient>
           </View>
-          <Text style={styles.premiumLabel}>StressBuddy Premium</Text>
+          <Text style={styles.premiumLabel}>Calmy Premium</Text>
           <Text style={styles.heroTitle}>
-            Trusted by{"\n"}250,000+ people
-          </Text>
-          <Text style={styles.heroSub}>
-            Join the world's fastest-growing mindfulness community
+            Unlock Your Full{"\n"}Potential
           </Text>
         </View>
 
-        <View style={styles.trustStats}>
-          {TRUST_STATS.map((stat, i) => (
-            <View key={i} style={styles.trustStatItem}>
-              <Text style={styles.trustStatValue}>{stat.value}</Text>
-              <Text style={styles.trustStatLabel}>{stat.label}</Text>
+        <View style={styles.impactStats}>
+          {IMPACT_STATS.map((stat, i) => (
+            <View key={i} style={styles.impactStatItem}>
+              <View style={styles.impactBadge}>
+                <Ionicons name="trending-up" size={12} color={Colors.primaryLight} />
+                <Text style={styles.impactStatValue}>{stat.value}</Text>
+              </View>
+              <Text style={styles.impactStatLabel}>{stat.label}</Text>
             </View>
           ))}
         </View>
 
-        <View style={styles.ratingRow}>
-          <StarRow count={5} />
-          <Text style={styles.ratingText}>4.9 out of 5 · 48,291 ratings</Text>
-        </View>
-
-        <View style={styles.reviewsSection}>
-          <Text style={styles.sectionLabel}>What people are saying</Text>
-          {REVIEWS.map((review, i) => (
-            <View key={i} style={styles.reviewCard}>
-              <View style={styles.reviewHeader}>
-                <View style={styles.reviewAvatar}>
-                  <Text style={styles.reviewAvatarText}>{review.avatar}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.reviewName}>{review.name}</Text>
+        <View style={styles.carouselContainer}>
+          <Text style={styles.sectionLabel}>Real results from our community</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={SCREEN_WIDTH * 0.8 + 16}
+            decelerationRate="fast"
+            contentContainerStyle={styles.carouselContent}
+          >
+            {REVIEWS.map((review, i) => (
+              <View key={i} style={styles.reviewCard}>
+                <View style={styles.reviewHeader}>
+                  <View style={styles.reviewAvatar}>
+                    <Text style={styles.reviewAvatarText}>{review.name[0]}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.reviewName}>{review.name}</Text>
+                    <Text style={styles.reviewRole}>{review.role}</Text>
+                  </View>
                   <StarRow count={review.stars} />
                 </View>
-                <Ionicons name="checkmark-circle" size={16} color={Colors.primaryLight} />
+                <Text style={styles.reviewText}>&ldquo;{review.text}&rdquo;</Text>
               </View>
-              <Text style={styles.reviewText}>{review.text}</Text>
-            </View>
-          ))}
+            ))}
+          </ScrollView>
         </View>
 
         <View style={styles.pricingSection}>
@@ -301,95 +314,102 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     fontSize: 34,
     color: Colors.white,
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
     textAlign: "center",
-    lineHeight: 40,
+    lineHeight: 42,
+    marginTop: 8,
   },
-  heroSub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 15,
-    color: "rgba(255,255,255,0.65)",
-    textAlign: "center",
-    lineHeight: 22,
-  },
-  trustStats: {
+  impactStats: {
     flexDirection: "row",
-    backgroundColor: "rgba(255,255,255,0.08)",
-    borderRadius: 20,
-    padding: 16,
-    justifyContent: "space-around",
+    gap: 12,
+    justifyContent: "center",
+    marginTop: 10,
+  },
+  impactStatItem: {
+    flex: 1,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderRadius: 16,
+    padding: 12,
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: "rgba(255,255,255,0.1)",
   },
-  trustStatItem: { alignItems: "center", gap: 4 },
-  trustStatValue: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 22,
-    color: Colors.white,
-    letterSpacing: -0.5,
-  },
-  trustStatLabel: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 11,
-    color: "rgba(255,255,255,0.55)",
-    textAlign: "center",
-  },
-  ratingRow: {
+  impactBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    justifyContent: "center",
+    gap: 4,
+    marginBottom: 4,
   },
-  ratingText: {
+  impactStatValue: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+    color: Colors.primaryLight,
+  },
+  impactStatLabel: {
     fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 10,
+    color: "rgba(255,255,255,0.5)",
+    textAlign: "center",
   },
-  reviewsSection: { gap: 10 },
+  carouselContainer: {
+    marginVertical: 10,
+  },
+  carouselContent: {
+    paddingRight: 40,
+    gap: 16,
+    marginTop: 12,
+  },
   sectionLabel: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 13,
     color: "rgba(255,255,255,0.5)",
     textTransform: "uppercase",
     letterSpacing: 1,
+    paddingHorizontal: 4,
   },
   reviewCard: {
+    width: SCREEN_WIDTH * 0.8,
     backgroundColor: "rgba(255,255,255,0.08)",
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
+    borderRadius: 20,
+    padding: 20,
+    gap: 12,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
+    borderColor: "rgba(255,255,255,0.12)",
   },
   reviewHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
   },
   reviewAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   reviewAvatarText: {
     fontFamily: "Inter_700Bold",
-    fontSize: 15,
+    fontSize: 16,
     color: Colors.white,
   },
   reviewName: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 13,
+    fontSize: 14,
     color: Colors.white,
-    marginBottom: 2,
+  },
+  reviewRole: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 11,
+    color: "rgba(255,255,255,0.4)",
   },
   reviewText: {
     fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.75)",
-    lineHeight: 20,
+    fontSize: 14,
+    color: "rgba(255,255,255,0.8)",
+    lineHeight: 22,
+    fontStyle: "italic",
   },
   pricingSection: {
     flexDirection: "row",

@@ -1,47 +1,53 @@
 {
   "expo": {
-    "name": "StressBuddy",
-    "slug": "stressbuddy",
+    "name": "Calmy",
+    "slug": "calmy",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "stressbuddy",
+    "icon": "./assets/logo.png",
+    "scheme": "calmy",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/images/splash-icon.png",
+      "image": "./assets/logo.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F5F9F7"
+      "backgroundColor": "#10211D"
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.stressbuddy"
+      "bundleIdentifier": "com.calmy"
     },
     "android": {
-      "package": "com.stressbuddy",
+      "package": "com.calmy",
       "adaptiveIcon": {
-        "backgroundColor": "#F5F9F7",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#10211D",
+        "foregroundImage": "./assets/logo.png"
       }
     },
     "web": {
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/logo.png"
     },
     "plugins": [
-      [
-        "expo-router",
-        {
-          "origin": "https://replit.com/"
-        }
-      ],
+      "expo-router",
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/logo.png",
+          "color": "#5B9E8F"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "4bdca4a1-4487-4bc0-9ce0-72ac9fdc2033"
+      }
     }
   }
 }

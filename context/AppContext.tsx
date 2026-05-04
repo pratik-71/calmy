@@ -1,11 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Session } from "@supabase/supabase-js";
+import * as Notifications from "expo-notifications";
 import React, {
   createContext,
-  useContext,
-  useState,
-  useEffect,
   useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
 } from "react";
+import { Platform } from "react-native";
+import { supabase } from "@/lib/supabase";
 
 interface SessionRecord {
   date: string;
@@ -29,6 +34,7 @@ interface AppState {
   longestStreak: number;
   lastStreakDate: string | null;
   sessionHistory: SessionRecord[];
+  session: Session | null;
 }
 
 interface AppContextType extends AppState {
@@ -42,19 +48,19 @@ interface AppContextType extends AppState {
     breakInterval: number;
   }) => void;
   updateSettings: (settings: Partial<AppState>) => void;
-  setNotificationsEnabled: (enabled: boolean) => void;
+  setNotificationsEnabled: (enabled: boolean) => Promise<void>;
   setPremium: (val: boolean) => void;
   recordSession: (type: string, duration: number) => void;
   resetOnboarding: () => void;
   logout: () => void;
 }
 
-const STORAGE_KEY = "@stressbuddy_data";
+const STORAGE_KEY = "@calmyeverywhere_data";
 
 const defaultState: AppState = {
   userName: "Friend",
   isOnboarded: null,
-  isPremium: false,
+  isPremium: true,
   sleepHour: 22,
   sleepMinute: 30,
   wakeHour: 7,
@@ -67,57 +73,193 @@ const defaultState: AppState = {
   longestStreak: 0,
   lastStreakDate: null,
   sessionHistory: [],
+  session: null,
 };
 
 const AppContext = createContext<AppContextType | null>(null);
 
 function getTodayString(): string {
-  return new Date().toISOString().split("T")[0];
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function addDays(dateString: string, days: number): string {
+  const [year, month, day] = dateString.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+  const nextYear = date.getFullYear();
+  const nextMonth = String(date.getMonth() + 1).padStart(2, "0");
+  const nextDay = String(date.getDate()).padStart(2, "0");
+  return `${nextYear}-${nextMonth}-${nextDay}`;
+}
+
+function getNotificationTimes(
+  wakeH: number,
+  wakeM: number,
+  sleepH: number,
+  sleepM: number,
+  interval: number
+): { hour: number; minute: number }[] {
+  if (interval <= 0) return [];
+
+  const startMinutes = wakeH * 60 + wakeM;
+  const endMinutes = sleepH * 60 + sleepM;
+  let activeMinutes = endMinutes - startMinutes;
+  if (activeMinutes <= 0) activeMinutes += 1440;
+
+  const times: { hour: number; minute: number }[] = [];
+  for (let offset = interval; offset < activeMinutes; offset += interval) {
+    const totalMinutes = (startMinutes + offset) % 1440;
+    times.push({
+      hour: Math.floor(totalMinutes / 60),
+      minute: totalMinutes % 60,
+    });
+  }
+
+  return times;
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(defaultState);
+  const schedulingRef = useRef<boolean>(false);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, []);
 
   const loadData = async () => {
     try {
+      let notificationsGranted = false;
+      if (Platform.OS !== "web") {
+        const { status } = await Notifications.getPermissionsAsync();
+        notificationsGranted = status === "granted";
+      }
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw);
         const today = getTodayString();
         const todaySessions =
           saved.lastActivityDate === today ? saved.todaySessions ?? 0 : 0;
+
         setState({
           ...defaultState,
           ...saved,
+          notificationsEnabled:
+            notificationsGranted && Boolean(saved.notificationsEnabled),
           todaySessions,
           isOnboarded: saved.isOnboarded ?? false,
+          session,
         });
       } else {
-        setState((prev) => ({ ...prev, isOnboarded: false }));
+        setState((prev) => ({ ...prev, isOnboarded: false, session }));
       }
-    } catch {
+    } catch (error) {
+      console.error("Error loading app data:", error);
       setState((prev) => ({ ...prev, isOnboarded: false }));
     }
   };
 
-  const saveData = useCallback(async (newState: AppState) => {
-    try {
-      const today = getTodayString();
-      await AsyncStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ ...newState, lastActivityDate: today })
-      );
-    } catch {}
+  const scheduleNotifications = useCallback(
+    async (
+      enabled: boolean,
+      wakeH: number,
+      wakeM: number,
+      sleepH: number,
+      sleepM: number,
+      interval: number
+    ) => {
+      if (Platform.OS === "web") return;
+      if (schedulingRef.current) return;
+      schedulingRef.current = true;
+
+      try {
+        await Notifications.cancelAllScheduledNotificationsAsync();
+
+        if (!enabled) return;
+
+        const { status } = await Notifications.getPermissionsAsync();
+        if (status !== "granted") return;
+
+        const notificationTimes = getNotificationTimes(
+          wakeH,
+          wakeM,
+          sleepH,
+          sleepM,
+          interval
+        );
+
+        for (const { hour, minute } of notificationTimes) {
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: "Time for a mindful moment 🌿",
+              body: "Take a deep breath and stay balanced.",
+              sound: true,
+              badge: 0,
+            },
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DAILY,
+              hour,
+              minute,
+            },
+          });
+        }
+      } catch (error) {
+        console.error("Error scheduling notifications:", error);
+      } finally {
+        schedulingRef.current = false;
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const {
+      data: { subscription: authSubscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setState((prev) => ({ ...prev, session }));
+    });
+
+    return () => {
+      authSubscription.unsubscribe();
+    };
   }, []);
+
+  const saveData = useCallback(
+    async (newState: AppState) => {
+      try {
+        const today = getTodayString();
+        await AsyncStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ ...newState, lastActivityDate: today })
+        );
+
+        void scheduleNotifications(
+          newState.notificationsEnabled,
+          newState.wakeHour,
+          newState.wakeMinute,
+          newState.sleepHour,
+          newState.sleepMinute,
+          newState.breakInterval
+        );
+      } catch (error) {
+      console.error("Error saving app data:", error);
+    }
+    },
+    [scheduleNotifications]
+  );
 
   const setUserName = (name: string) => {
     setState((prev) => {
       const next = { ...prev, userName: name };
-      saveData(next);
+      void saveData(next);
       return next;
     });
   };
@@ -132,7 +274,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }) => {
     setState((prev) => {
       const next = { ...prev, ...settings, isOnboarded: true };
-      saveData(next);
+      void saveData(next);
       return next;
     });
   };
@@ -140,15 +282,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updateSettings = (settings: Partial<AppState>) => {
     setState((prev) => {
       const next = { ...prev, ...settings };
-      saveData(next);
+      void saveData(next);
       return next;
     });
   };
 
-  const setNotificationsEnabled = (enabled: boolean) => {
+  const setNotificationsEnabled = async (enabled: boolean) => {
+    if (Platform.OS !== "web" && enabled) {
+      const { status: existingStatus } =
+        await Notifications.getPermissionsAsync();
+      let finalStatus = existingStatus;
+
+      if (existingStatus !== "granted") {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
+
+      if (finalStatus !== "granted") {
+        setState((prev) => {
+          if (!prev.notificationsEnabled) return prev;
+          const next = { ...prev, notificationsEnabled: false };
+          void saveData(next);
+          return next;
+        });
+        return;
+      }
+    }
+
     setState((prev) => {
+      if (prev.notificationsEnabled === enabled) return prev;
       const next = { ...prev, notificationsEnabled: enabled };
-      saveData(next);
+      void saveData(next);
       return next;
     });
   };
@@ -156,7 +320,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setPremium = (val: boolean) => {
     setState((prev) => {
       const next = { ...prev, isPremium: val };
-      saveData(next);
+      void saveData(next);
       return next;
     });
   };
@@ -174,10 +338,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let newLastStreakDate = prev.lastStreakDate;
 
       if (newTodaySessions >= 4 && prev.lastStreakDate !== today) {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        const yesterdayStr = yesterday.toISOString().split("T")[0];
-        if (prev.lastStreakDate === yesterdayStr || prev.lastStreakDate === null) {
+        const yesterdayStr = addDays(today, -1);
+        if (
+          prev.lastStreakDate === yesterdayStr ||
+          prev.lastStreakDate === null
+        ) {
           newStreak = prev.currentStreak + 1;
         } else if (prev.lastStreakDate !== today) {
           newStreak = 1;
@@ -195,7 +360,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         longestStreak: newLongest,
         lastStreakDate: newLastStreakDate,
       };
-      saveData(next);
+      void saveData(next);
       return next;
     });
   };
@@ -203,16 +368,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const resetOnboarding = () => {
     setState((prev) => {
       const next = { ...prev, isOnboarded: false };
-      saveData(next);
+      void saveData(next);
       return next;
     });
   };
 
   const logout = async () => {
     try {
+      await supabase.auth.signOut();
       await AsyncStorage.removeItem(STORAGE_KEY);
     } catch {}
-    setState({ ...defaultState, isOnboarded: false });
+    setState({ ...defaultState, isOnboarded: false, session: null });
   };
 
   return (

@@ -10,6 +10,8 @@ import {
   TextInput,
   Modal,
   Alert,
+  Image,
+  Dimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +20,9 @@ import Colors from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
+import { BlurView } from "expo-blur";
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 function formatTime(hour: number, minute: number): string {
   const ampm = hour >= 12 ? "PM" : "AM";
@@ -34,9 +39,29 @@ function AvatarCircle({ name }: { name: string }) {
     .toUpperCase();
 
   return (
-    <LinearGradient colors={Colors.gradients.deepBreathing} style={styles.avatar}>
-      <Text style={styles.avatarText}>{initials || "U"}</Text>
-    </LinearGradient>
+    <View style={styles.avatarContainer}>
+      <LinearGradient 
+        colors={["#4A9B8E", "#2A5D54"]} 
+        style={styles.avatar}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <Text style={styles.avatarText}>{initials || "U"}</Text>
+      </LinearGradient>
+      <View style={styles.avatarRing} />
+    </View>
+  );
+}
+
+function StatWidget({ num, label, icon, color }: { num: number | string; label: string, icon: keyof typeof Ionicons.glyphMap, color: string }) {
+  return (
+    <View style={styles.statWidget}>
+      <View style={[styles.statIconBg, { backgroundColor: `${color}15` }]}>
+        <Ionicons name={icon} size={16} color={color} />
+      </View>
+      <Text style={styles.statNum}>{num}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
   );
 }
 
@@ -59,19 +84,20 @@ function RowItem({
     <Pressable
       style={({ pressed }) => [
         styles.rowItem,
-        pressed && onPress && { backgroundColor: Colors.backgroundAlt },
+        pressed && onPress && { backgroundColor: "rgba(0,0,0,0.02)" },
       ]}
       onPress={onPress}
     >
-      <View style={[styles.rowIcon, danger && { backgroundColor: `${Colors.error}15` }]}>
-        <Ionicons name={icon} size={18} color={danger ? Colors.error : Colors.primary} />
+      <View style={[styles.rowIcon, danger && { backgroundColor: "rgba(224,120,120,0.1)" }]}>
+        <Ionicons name={icon} size={20} color={danger ? "#E07878" : "#5B9E8F"} />
       </View>
-      <Text style={[styles.rowLabel, danger && { color: Colors.error }]}>{label}</Text>
-      <View style={{ flex: 1 }} />
+      <View style={styles.rowTextContent}>
+        <Text style={[styles.rowLabel, danger && { color: "#E07878" }]}>{label}</Text>
+        {value && <Text style={styles.rowValue}>{value}</Text>}
+      </View>
       {rightElement}
-      {value && <Text style={styles.rowValue}>{value}</Text>}
       {onPress && !rightElement && (
-        <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+        <Ionicons name="chevron-forward" size={18} color="#A0B5B0" />
       )}
     </Pressable>
   );
@@ -92,8 +118,8 @@ export default function ProfileScreen() {
     totalSessions,
     currentStreak,
     longestStreak,
-    isPremium,
     logout,
+    isPremium,
   } = useApp();
 
   const [editingName, setEditingName] = useState(false);
@@ -102,6 +128,7 @@ export default function ProfileScreen() {
   const handleSaveName = () => {
     if (tempName.trim()) setUserName(tempName.trim());
     setEditingName(false);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
   const handleLogout = () => {
@@ -110,12 +137,12 @@ export default function ProfileScreen() {
       return;
     }
     Alert.alert(
-      "Log out",
-      "This will clear all your data and progress. Are you sure?",
+      "Sign Out",
+      "Are you sure you want to sign out from Calmy?",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Log out",
+          text: "Sign Out",
           style: "destructive",
           onPress: () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -128,477 +155,518 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.container}>
+      <LinearGradient colors={["#F8FBF9", "#F2F7F5"]} style={StyleSheet.absoluteFill} />
+      
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Platform.OS === "web" ? 67 : insets.top + 16,
-            paddingBottom: Platform.OS === "web" ? 34 + 84 : 100,
+            paddingTop: 0,
+            paddingBottom: Platform.OS === "web" ? 34 + 84 : 120,
           },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.screenTitle}>Profile</Text>
-
-        <View style={styles.profileCard}>
-          <AvatarCircle name={userName} />
-          <View style={styles.profileInfo}>
-            <View style={styles.profileNameRow}>
-              <Text style={styles.profileName}>{userName}</Text>
-              {isPremium && (
-                <View style={styles.premiumBadge}>
-                  <Ionicons name="diamond" size={10} color="#F5A23A" />
-                  <Text style={styles.premiumBadgeText}>Premium</Text>
-                </View>
-              )}
+        <View style={styles.headerBackground}>
+          <LinearGradient
+            colors={["#1E352F", "#2A5D54"]}
+            style={StyleSheet.absoluteFill}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          />
+          <View style={[styles.headerContent, { paddingTop: insets.top + 20 }]}>
+            <View style={styles.headerTop}>
+               <Text style={styles.headerTitle}>Profile</Text>
+               <Pressable 
+                style={styles.settingsBtn}
+                onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+               >
+                 <Ionicons name="settings-outline" size={22} color="#FFFFFF" />
+               </Pressable>
             </View>
-            <Text style={styles.profileSub}>StressBuddy Member</Text>
-          </View>
-          <Pressable
-            style={({ pressed }) => [styles.editBtn, pressed && { opacity: 0.7 }]}
-            onPress={() => {
-              setTempName(userName);
-              setEditingName(true);
-            }}
-          >
-            <Ionicons name="pencil-outline" size={16} color={Colors.primary} />
-          </Pressable>
-        </View>
 
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text style={styles.statNum}>{totalSessions}</Text>
-            <Text style={styles.statLabel}>Sessions</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <Text style={styles.statNum}>{currentStreak}</Text>
-            <Text style={styles.statLabel}>Current</Text>
-            <Text style={styles.statLabel}>streak</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <Text style={styles.statNum}>{longestStreak}</Text>
-            <Text style={styles.statLabel}>Best</Text>
-            <Text style={styles.statLabel}>streak</Text>
+            <View style={styles.profileSection}>
+              <AvatarCircle name={userName} />
+              <View style={styles.profileInfo}>
+                <View style={styles.nameRow}>
+                  <Text style={styles.nameText}>{userName}</Text>
+                  <Pressable 
+                    onPress={() => {
+                      setTempName(userName);
+                      setEditingName(true);
+                    }}
+                    style={styles.editIcon}
+                  >
+                    <Ionicons name="pencil" size={14} color="rgba(255,255,255,0.6)" />
+                  </Pressable>
+                </View>
+                <View style={styles.membershipBadge}>
+                  <Ionicons name={isPremium ? "diamond" : "leaf"} size={12} color={isPremium ? "#F5D080" : "#8EC9C0"} />
+                  <Text style={[styles.membershipText, { color: isPremium ? "#F5D080" : "#8EC9C0" }]}>
+                    {isPremium ? "Premium Member" : "Calmy Member"}
+                  </Text>
+                </View>
+              </View>
+            </View>
           </View>
         </View>
 
-        {!isPremium && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.upgradeCard,
-              pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
-            ]}
-            onPress={() => router.push("/paywall")}
-          >
-            <LinearGradient
-              colors={["#1A2E35", "#2A4A56"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.upgradeGradient}
+        <View style={styles.mainContent}>
+          <View style={styles.statsContainer}>
+            <StatWidget num={totalSessions} label="Sessions" icon="fitness-outline" color="#5B9E8F" />
+            <StatWidget num={currentStreak} label="Streak" icon="flame-outline" color="#F5A623" />
+            <StatWidget num={longestStreak} label="Best" icon="trophy-outline" color="#6B9ECC" />
+          </View>
+
+          {!isPremium && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.premiumCard,
+                pressed && { transform: [{ scale: 0.98 }] },
+              ]}
+              onPress={() => router.push("/paywall")}
             >
-              <View style={styles.upgradeLeft}>
-                <View style={styles.upgradeIconBg}>
-                  <Ionicons name="diamond" size={18} color="#F5A23A" />
+              <LinearGradient
+                colors={["#2D4A44", "#1E352F"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.premiumGradient}
+              >
+                <View style={styles.premiumTextContainer}>
+                  <Text style={styles.premiumTitle}>Unlock Premium</Text>
+                  <Text style={styles.premiumSub}>Get unlimited access to all practices</Text>
                 </View>
+                <View style={styles.premiumIconContainer}>
+                   <Ionicons name="diamond" size={24} color="#F5D080" />
+                </View>
+              </LinearGradient>
+            </Pressable>
+          )}
+
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Mindful Schedule</Text>
+            <View style={styles.card}>
+              <RowItem
+                icon="moon-outline"
+                label="Bedtime"
+                value={formatTime(sleepHour, sleepMinute)}
+                onPress={() => router.push({ pathname: "/onboarding", params: { step: 1 } })}
+              />
+              <View style={styles.divider} />
+              <RowItem
+                icon="sunny-outline"
+                label="Wake up"
+                value={formatTime(wakeHour, wakeMinute)}
+                onPress={() => router.push({ pathname: "/onboarding", params: { step: 1 } })}
+              />
+              <View style={styles.divider} />
+              <RowItem
+                icon="notifications-outline"
+                label="Break Reminders"
+                value={`Every ${breakInterval} min`}
+                onPress={() => router.push({ pathname: "/onboarding", params: { step: 2 } })}
+              />
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Mindfulness Preferences</Text>
+            <View style={styles.card}>
+              <View style={styles.notificationFormHeader}>
+                <Image 
+                  source={require("@/assets/logo.png")} 
+                  style={styles.formLogo} 
+                />
                 <View>
-                  <Text style={styles.upgradeTitle}>Go Premium</Text>
-                  <Text style={styles.upgradeSub}>Unlock full analytics & more</Text>
+                  <Text style={styles.formTitle}>Notification Center</Text>
+                  <Text style={styles.formSub}>Get reminders for your daily peace</Text>
                 </View>
               </View>
-              <View style={styles.upgradeChip}>
-                <Text style={styles.upgradeChipText}>Free trial</Text>
-              </View>
-            </LinearGradient>
-          </Pressable>
-        )}
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Schedule</Text>
-          <View style={styles.card}>
-            <RowItem
-              icon="moon-outline"
-              label="Bedtime"
-              value={formatTime(sleepHour, sleepMinute)}
-              onPress={() => router.push("/onboarding")}
-            />
-            <View style={styles.separator} />
-            <RowItem
-              icon="sunny-outline"
-              label="Wake up"
-              value={formatTime(wakeHour, wakeMinute)}
-              onPress={() => router.push("/onboarding")}
-            />
-            <View style={styles.separator} />
-            <RowItem
-              icon="timer-outline"
-              label="Break reminder"
-              value={`Every ${breakInterval} min`}
-              onPress={() => router.push("/onboarding")}
-            />
+              <View style={styles.divider} />
+              <RowItem
+                icon="notifications-circle-outline"
+                label="Push Notifications"
+                rightElement={
+                  <Switch
+                    value={notificationsEnabled}
+                    onValueChange={(val) => {
+                      Haptics.selectionAsync();
+                      void setNotificationsEnabled(val);
+                    }}
+                    trackColor={{ false: "#D5ECE8", true: "#8EC9C0" }}
+                    thumbColor={notificationsEnabled ? "#5B9E8F" : "#FFFFFF"}
+                  />
+                }
+              />
+            </View>
           </View>
-        </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Preferences</Text>
-          <View style={styles.card}>
-            <RowItem
-              icon="notifications-outline"
-              label="Push notifications"
-              rightElement={
-                <Switch
-                  value={notificationsEnabled}
-                  onValueChange={(val) => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setNotificationsEnabled(val);
-                  }}
-                  trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-                  thumbColor={notificationsEnabled ? Colors.primary : Colors.white}
-                />
-              }
-            />
-            <View style={styles.separator} />
-            <RowItem
-              icon="bar-chart-outline"
-              label="View Analytics"
-              onPress={() => router.push("/(tabs)/analytics")}
-            />
-            <View style={styles.separator} />
-            <RowItem
-              icon="trophy-outline"
-              label="View Streaks"
-              onPress={() => router.push("/(tabs)/streaks")}
-            />
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Account</Text>
+            <View style={styles.card}>
+              <RowItem
+                icon="help-circle-outline"
+                label="Support & Feedback"
+                onPress={() => {}}
+              />
+              <View style={styles.divider} />
+              <RowItem
+                icon="log-out-outline"
+                label="Sign Out"
+                onPress={handleLogout}
+                danger
+              />
+            </View>
           </View>
-        </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account</Text>
-          <View style={styles.card}>
-            {isPremium && (
-              <>
-                <RowItem
-                  icon="diamond-outline"
-                  label="Manage subscription"
-                  onPress={() => router.push("/paywall")}
-                />
-                <View style={styles.separator} />
-              </>
-            )}
-            <RowItem
-              icon="log-out-outline"
-              label="Log out"
-              onPress={handleLogout}
-              danger
-            />
-          </View>
+          <Text style={styles.versionText}>Calmy Premium v1.2.0 • Handcrafted for Peace</Text>
         </View>
-
-        <Text style={styles.version}>StressBuddy v1.0 · Made with care</Text>
       </ScrollView>
 
       <Modal visible={editingName} transparent animationType="fade">
-        <Pressable style={styles.modalOverlay} onPress={() => setEditingName(false)}>
-          <Pressable style={styles.modalBox} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Edit name</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={tempName}
-              onChangeText={setTempName}
-              autoFocus
-              placeholder="Your name"
-              placeholderTextColor={Colors.textMuted}
-              returnKeyType="done"
-              onSubmitEditing={handleSaveName}
-            />
-            <View style={styles.modalActions}>
-              <Pressable
-                style={styles.modalCancel}
-                onPress={() => setEditingName(false)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable style={styles.modalSave} onPress={handleSaveName}>
-                <LinearGradient
-                  colors={Colors.gradients.deepBreathing}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.modalSaveGradient}
-                >
-                  <Text style={styles.modalSaveText}>Save</Text>
-                </LinearGradient>
-              </Pressable>
-            </View>
+        <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill}>
+          <Pressable style={styles.modalOverlay} onPress={() => setEditingName(false)}>
+            <Pressable style={styles.modalContent} onPress={() => {}}>
+              <Text style={styles.modalTitle}>Update Name</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={tempName}
+                onChangeText={setTempName}
+                autoFocus
+                placeholder="How should we call you?"
+                placeholderTextColor="#A0B5B0"
+                returnKeyType="done"
+                onSubmitEditing={handleSaveName}
+              />
+              <View style={styles.modalButtons}>
+                <Pressable style={styles.modalBtnCancel} onPress={() => setEditingName(false)}>
+                  <Text style={styles.modalBtnCancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable style={styles.modalBtnSave} onPress={handleSaveName}>
+                  <LinearGradient
+                    colors={["#5B9E8F", "#3D7A6D"]}
+                    style={styles.modalBtnGradient}
+                  >
+                    <Text style={styles.modalBtnSaveText}>Save Changes</Text>
+                  </LinearGradient>
+                </Pressable>
+              </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </BlurView>
       </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  content: { paddingHorizontal: 20, gap: 18 },
-  screenTitle: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 28,
-    color: Colors.text,
-    letterSpacing: -0.3,
+  container: { flex: 1, backgroundColor: "#F8FBF9" },
+  content: { flexGrow: 1 },
+  headerBackground: {
+    height: 280,
+    borderBottomLeftRadius: 40,
+    borderBottomRightRadius: 40,
+    overflow: "hidden",
   },
-  profileCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
-    padding: 18,
+  headerContent: {
+    paddingHorizontal: 24,
+    flex: 1,
+    justifyContent: "space-between",
+    paddingBottom: 40,
+  },
+  headerTop: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    gap: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 1,
   },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
+  headerTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 24,
+    color: "#FFFFFF",
+    letterSpacing: -0.5,
+  },
+  settingsBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+  },
+  profileSection: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 20,
+  },
+  avatarContainer: {
+    position: "relative",
+  },
+  avatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+  },
+  avatarRing: {
+    position: "absolute",
+    top: -4,
+    left: -4,
+    right: -4,
+    bottom: -4,
+    borderRadius: 32,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.2)",
   },
   avatarText: {
     fontFamily: "Inter_700Bold",
-    fontSize: 20,
-    color: Colors.white,
+    fontSize: 28,
+    color: "#FFFFFF",
   },
-  profileInfo: { flex: 1, gap: 3 },
-  profileNameRow: {
+  profileInfo: { gap: 6 },
+  nameRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
-  profileName: {
+  nameText: {
     fontFamily: "Inter_700Bold",
-    fontSize: 18,
-    color: Colors.text,
+    fontSize: 24,
+    color: "#FFFFFF",
   },
-  premiumBadge: {
+  editIcon: {
+    padding: 4,
+  },
+  membershipBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    backgroundColor: "#FFF5E0",
-    borderRadius: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: "#FFD9A0",
-  },
-  premiumBadgeText: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 10,
-    color: "#D4821A",
-  },
-  profileSub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    color: Colors.textMuted,
-  },
-  editBtn: {
-    width: 36,
-    height: 36,
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 10,
-    backgroundColor: `${Colors.primary}15`,
-    alignItems: "center",
-    justifyContent: "center",
+    alignSelf: "flex-start",
   },
-  statsRow: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
-    padding: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  statItem: { alignItems: "center", gap: 2 },
-  statNum: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 26,
-    color: Colors.text,
-    letterSpacing: -0.5,
-  },
-  statLabel: {
-    fontFamily: "Inter_400Regular",
+  membershipText: {
+    fontFamily: "Inter_600SemiBold",
     fontSize: 12,
-    color: Colors.textMuted,
-    textAlign: "center",
   },
-  statDivider: { width: 1, height: 40, backgroundColor: Colors.border },
-  upgradeCard: {
-    borderRadius: 20,
-    overflow: "hidden",
-    shadowColor: Colors.primaryDark,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
+  mainContent: {
+    paddingHorizontal: 20,
+    marginTop: -30,
+    gap: 24,
+  },
+  statsContainer: {
+    flexDirection: "row",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 28,
+    padding: 20,
+    gap: 12,
+    shadowColor: "#1E352F",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.05,
+    shadowRadius: 20,
     elevation: 4,
   },
-  upgradeGradient: {
-    padding: 18,
+  statWidget: {
+    flex: 1,
+    alignItems: "center",
+    gap: 4,
+  },
+  statIconBg: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  statNum: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 20,
+    color: "#1E352F",
+  },
+  statLabel: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 12,
+    color: "#A0B5B0",
+  },
+  premiumCard: {
+    borderRadius: 28,
+    overflow: "hidden",
+    shadowColor: "#F5A623",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 6,
+  },
+  premiumGradient: {
+    padding: 24,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  upgradeLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  upgradeIconBg: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(245,162,58,0.2)",
+  premiumTextContainer: { gap: 4 },
+  premiumTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+    color: "#F5D080",
+  },
+  premiumSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    color: "rgba(255,255,255,0.6)",
+  },
+  premiumIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: "rgba(245,208,128,0.15)",
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(245,208,128,0.2)",
   },
-  upgradeTitle: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 15,
-    color: Colors.white,
-  },
-  upgradeSub: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.65)",
-  },
-  upgradeChip: {
-    backgroundColor: "#F5D080",
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  upgradeChipText: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 11,
-    color: "#7A4A00",
-  },
-  section: { gap: 8 },
-  sectionTitle: {
+  section: { gap: 12 },
+  sectionHeader: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 13,
-    color: Colors.textSecondary,
+    fontSize: 14,
+    color: "#4A7A72",
     textTransform: "uppercase",
     letterSpacing: 1,
-    paddingHorizontal: 4,
+    marginLeft: 8,
   },
   card: {
-    backgroundColor: Colors.white,
-    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
+    borderColor: "#F0F5F3",
   },
   rowItem: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 12,
+    padding: 16,
+    gap: 16,
   },
   rowIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: `${Colors.primary}15`,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: "#F0F7F5",
     alignItems: "center",
     justifyContent: "center",
   },
+  rowTextContent: { flex: 1, gap: 2 },
   rowLabel: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 15,
-    color: Colors.text,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    color: "#1E352F",
   },
   rowValue: {
     fontFamily: "Inter_400Regular",
     fontSize: 14,
-    color: Colors.textMuted,
-    marginRight: 6,
+    color: "#7A9690",
   },
-  separator: {
+  divider: {
     height: 1,
-    backgroundColor: Colors.border,
-    marginHorizontal: 16,
+    backgroundColor: "#F0F5F3",
+    marginLeft: 72,
   },
-  version: {
-    fontFamily: "Inter_400Regular",
+  versionText: {
+    fontFamily: "Inter_500Medium",
     fontSize: 12,
-    color: Colors.textMuted,
+    color: "#A0B5B0",
     textAlign: "center",
-    paddingBottom: 8,
+    marginTop: 10,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
   },
-  modalBox: {
+  modalContent: {
     width: "100%",
-    backgroundColor: Colors.white,
-    borderRadius: 24,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 32,
     padding: 24,
-    gap: 16,
+    gap: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.2,
+    shadowRadius: 30,
     elevation: 10,
   },
   modalTitle: {
     fontFamily: "Inter_700Bold",
-    fontSize: 20,
-    color: Colors.text,
+    fontSize: 22,
+    color: "#1E352F",
+    textAlign: "center",
   },
   modalInput: {
-    backgroundColor: Colors.background,
-    borderRadius: 14,
+    backgroundColor: "#F8FBF9",
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: Colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderColor: "#EBF5F1",
+    padding: 16,
     fontFamily: "Inter_500Medium",
-    fontSize: 16,
-    color: Colors.text,
+    fontSize: 17,
+    color: "#1E352F",
   },
-  modalActions: { flexDirection: "row", gap: 10 },
-  modalCancel: {
+  modalButtons: { flexDirection: "row", gap: 12 },
+  modalBtnCancel: {
     flex: 1,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: Colors.backgroundAlt,
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: "#F2F7F5",
     alignItems: "center",
   },
-  modalCancelText: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 15,
-    color: Colors.textSecondary,
-  },
-  modalSave: { flex: 1, borderRadius: 14, overflow: "hidden" },
-  modalSaveGradient: { paddingVertical: 14, alignItems: "center" },
-  modalSaveText: {
+  modalBtnCancelText: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 15,
-    color: Colors.white,
+    color: "#4A7A72",
+  },
+  modalBtnSave: {
+    flex: 2,
+    borderRadius: 16,
+    overflow: "hidden",
+  },
+  modalBtnGradient: {
+    paddingVertical: 16,
+    alignItems: "center",
+  },
+  modalBtnSaveText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 15,
+    color: "#FFFFFF",
+  },
+  notificationFormHeader: {
+    padding: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    backgroundColor: "rgba(91, 158, 143, 0.03)",
+  },
+  formLogo: {
+    width: 44,
+    height: 44,
+  },
+  formTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 18,
+    color: "#1E352F",
+  },
+  formSub: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    color: "#7A9690",
+    marginTop: 2,
   },
 });

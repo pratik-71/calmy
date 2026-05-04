@@ -7,16 +7,22 @@ import {
   Platform,
   TextInput,
   ScrollView,
+  Dimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
 import * as Haptics from "expo-haptics";
 
-const BREAK_OPTIONS = [20, 30, 40, 45, 60, 90];
+const SCREEN_WIDTH = Dimensions.get("window").width;
+// Container Padding (24*2) + Gap (12*2) = 72
+// Remaining space / 3 = Exact Card Width for a perfect symmetrical 3 column grid
+const GRID_CARD_WIDTH = (SCREEN_WIDTH - 72) / 3;
+
+const BREAK_OPTIONS = [60, 90, 120, 150, 180];
 
 function TimeSelector({
   label,
@@ -102,16 +108,25 @@ function TimeSelector({
 }
 
 export default function OnboardingScreen() {
+  const params = useLocalSearchParams<{ step: string }>();
   const insets = useSafeAreaInsets();
-  const { completeOnboarding } = useApp();
+  const { 
+    completeOnboarding, 
+    userName: currentName,
+    sleepHour: currentSleepHour,
+    sleepMinute: currentSleepMinute,
+    wakeHour: currentWakeHour,
+    wakeMinute: currentWakeMinute,
+    breakInterval: currentBreakInterval
+  } = useApp();
 
-  const [step, setStep] = useState(0);
-  const [name, setName] = useState("");
-  const [sleepHour, setSleepHour] = useState(22);
-  const [sleepMinute, setSleepMinute] = useState(30);
-  const [wakeHour, setWakeHour] = useState(7);
-  const [wakeMinute, setWakeMinute] = useState(0);
-  const [breakInterval, setBreakInterval] = useState(40);
+  const [step, setStep] = useState(params.step ? parseInt(params.step) : 0);
+  const [name, setName] = useState(currentName || "");
+  const [sleepHour, setSleepHour] = useState(currentSleepHour || 22);
+  const [sleepMinute, setSleepMinute] = useState(currentSleepMinute || 30);
+  const [wakeHour, setWakeHour] = useState(currentWakeHour || 7);
+  const [wakeMinute, setWakeMinute] = useState(currentWakeMinute || 0);
+  const [breakInterval, setBreakInterval] = useState(currentBreakInterval || 40);
 
   const handleNext = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -126,7 +141,7 @@ export default function OnboardingScreen() {
         wakeMinute,
         breakInterval,
       });
-      router.replace("/notification-permission");
+      router.replace("/(tabs)");
     }
   };
 
@@ -167,9 +182,9 @@ export default function OnboardingScreen() {
               <View style={styles.iconBadge}>
                 <Ionicons name="person-outline" size={28} color={Colors.primary} />
               </View>
-              <Text style={styles.stepTitle}>What's your name?</Text>
+              <Text style={styles.stepTitle}>What&apos;s your name?</Text>
               <Text style={styles.stepSubtitle}>
-                We'll use this to personalize your experience
+                We&apos;ll use this to personalize your experience
               </Text>
               <TextInput
                 style={styles.nameInput}
@@ -239,7 +254,7 @@ export default function OnboardingScreen() {
                         mins === breakInterval && styles.breakMinsActive,
                       ]}
                     >
-                      {mins}
+                      {mins >= 60 ? mins / 60 : mins}
                     </Text>
                     <Text
                       style={[
@@ -247,7 +262,7 @@ export default function OnboardingScreen() {
                         mins === breakInterval && styles.breakLabelActive,
                       ]}
                     >
-                      min
+                      {mins >= 60 ? "hr" : "min"}
                     </Text>
                   </Pressable>
                 ))}
@@ -255,7 +270,7 @@ export default function OnboardingScreen() {
               <View style={styles.breakNote}>
                 <Ionicons name="information-circle-outline" size={16} color={Colors.textMuted} />
                 <Text style={styles.breakNoteText}>
-                  We'll gently remind you every {breakInterval} minutes to breathe and relax
+                  We&apos;ll gently remind you every {breakInterval >= 60 ? `${breakInterval / 60} hour${breakInterval / 60 > 1 ? 's' : ''}` : `${breakInterval} minute${breakInterval > 1 ? 's' : ''}`} to breathe and relax
                 </Text>
               </View>
             </View>
@@ -269,17 +284,12 @@ export default function OnboardingScreen() {
           ]}
           onPress={handleNext}
         >
-          <LinearGradient
-            colors={Colors.gradients.deepBreathing}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.nextGradient}
-          >
+          <View style={styles.nextButtonContent}>
             <Text style={styles.nextText}>
               {step < 2 ? "Continue" : "Let's go"}
             </Text>
             <Ionicons name="arrow-forward" size={18} color={Colors.white} />
-          </LinearGradient>
+          </View>
         </Pressable>
       </View>
     </LinearGradient>
@@ -296,7 +306,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 24,
+    marginBottom: 14,
   },
   backBtn: {
     width: 40,
@@ -424,12 +434,13 @@ const styles = StyleSheet.create({
   breakGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
+    justifyContent: "center",
     gap: 12,
     marginTop: 8,
   },
   breakCard: {
-    width: "30%",
-    aspectRatio: 1,
+    width: GRID_CARD_WIDTH,
+    height: GRID_CARD_WIDTH,
     backgroundColor: Colors.white,
     borderRadius: 20,
     borderWidth: 1.5,
@@ -437,6 +448,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   breakCardActive: {
     backgroundColor: Colors.primary,
@@ -473,14 +489,14 @@ const styles = StyleSheet.create({
   nextButton: {
     marginTop: 16,
     borderRadius: 18,
-    overflow: "hidden",
+    backgroundColor: Colors.primary,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
     elevation: 6,
   },
-  nextGradient: {
+  nextButtonContent: {
     paddingVertical: 18,
     flexDirection: "row",
     alignItems: "center",

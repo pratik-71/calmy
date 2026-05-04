@@ -11,26 +11,44 @@ import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import * as Notifications from "expo-notifications";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
-import { AppProvider } from "@/context/AppContext";
+import { AppProvider, useApp } from "@/context/AppContext";
 
 SplashScreen.preventAutoHideAsync();
 
-function RootLayoutNav() {
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+function RootLayoutNav({ fontsLoaded, fontError }: { fontsLoaded: boolean; fontError: Error | null }) {
+  const { isOnboarded } = useApp();
+
+  useEffect(() => {
+    if ((fontsLoaded || fontError) && isOnboarded !== null) {
+      SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, fontError, isOnboarded]);
+
+  // Keep rendering completely hidden behind SplashScreen until both fonts and appState resolves
+  if (!fontsLoaded && !fontError) return null;
+  if (isOnboarded === null) return null;
+
   return (
-    <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
+    <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="login" />
       <Stack.Screen name="onboarding" />
-      <Stack.Screen name="notification-permission" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen
         name="exercise/[type]"
-        options={{ animation: "slide_from_bottom", presentation: "fullScreenModal" }}
-      />
-      <Stack.Screen
-        name="sounds"
         options={{ animation: "slide_from_bottom", presentation: "fullScreenModal" }}
       />
       <Stack.Screen
@@ -53,13 +71,8 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
-
-  if (!fontsLoaded && !fontError) return null;
+  // We removed the useEffect and empty return from here 
+  // because we are managing that lifecycle state together inside RootLayoutNav now!
 
   return (
     <ErrorBoundary>
@@ -67,7 +80,7 @@ export default function RootLayout() {
         <AppProvider>
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
-              <RootLayoutNav />
+              <RootLayoutNav fontsLoaded={fontsLoaded} fontError={fontError} />
             </KeyboardProvider>
           </GestureHandlerRootView>
         </AppProvider>
